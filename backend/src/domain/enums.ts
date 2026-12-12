@@ -32,3 +32,9 @@ export enum StatusAreaArmazenamento {
   COM_ESPACO = 'COM_ESPACO',
   LOTADA = 'LOTADA',
 }
+
+export enum PerfilUsuario {
+  ADMINISTRADOR = 'ADMINISTRADOR',
+  OPERADOR = 'OPERADOR',
+  DESPACHANTE = 'DESPACHANTE',
+}

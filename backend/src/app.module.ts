@@ -35,6 +35,9 @@ import { InspecaoOrmEntity } from './infrastructure/database/entities/inspecao.o
 import { HistoricoStatusCargaOrmEntity } from './infrastructure/database/entities/historico-status-carga.orm-entity.js';
 import { ResponsavelTecnicoOrmEntity } from './infrastructure/database/entities/responsavel-tecnico.orm-entity.js';
 import { AreaArmazenamentoOrmEntity } from './infrastructure/database/entities/area-armazenamento.orm-entity.js';
+import { UsuarioOrmEntity } from './infrastructure/database/entities/usuario.orm-entity.js';
+import { UsuarioRepository } from './infrastructure/database/repositories/usuario.repository.js';
+import { CreateUsuarios1797094914263 } from './infrastructure/database/migrations/1797094914263-CreateUsuarios.js';
 import { ProdutosController } from './presentation/controllers/produtos.controller.js';
 import { CargasController } from './presentation/controllers/cargas.controller.js';
 import { ResponsaveisTecnicosController } from './presentation/controllers/responsaveis-tecnicos.controller.js';
@@ -63,7 +66,9 @@ import { ResponsaveisTecnicosController } from './presentation/controllers/respo
           ResponsavelTecnicoOrmEntity,
           HistoricoStatusCargaOrmEntity,
           AreaArmazenamentoOrmEntity,
+          UsuarioOrmEntity,
         ],
+        migrations: [CreateUsuarios1797094914263],
         synchronize: true,
       }),
     }),
@@ -71,6 +76,7 @@ import { ResponsaveisTecnicosController } from './presentation/controllers/respo
       ProdutoQuimicoOrmEntity,
       ResponsavelTecnicoOrmEntity,
       AreaArmazenamentoOrmEntity,
+      UsuarioOrmEntity,
     ]),
   ],
   controllers: [
@@ -88,6 +94,11 @@ import { ResponsaveisTecnicosController } from './presentation/controllers/respo
       useClass: TypeOrmResponsavelTecnicoRepository,
     },
     TypeOrmAreaArmazenamentoRepository,
+    UsuarioRepository,
+    {
+      provide: 'IUsuarioRepository',
+      useExisting: UsuarioRepository,
+    },
     {
       provide: 'ProdutoQuimicoRepository',
       useExisting: TypeOrmProdutoQuimicoRepository,
