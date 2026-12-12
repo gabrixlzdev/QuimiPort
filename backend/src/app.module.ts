@@ -1,9 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { JwtModule, type JwtSignOptions } from '@nestjs/jwt';
+import { PassportModule } from '@nestjs/passport';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { validateEnvironment } from './config/env.validation.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AuthService } from './application/services/auth.service.js';
 import { CadastrarProdutoUseCase } from './application/use-cases/produtos/cadastrar-produto.use-case.js';
 import { InativarProdutoUseCase } from './application/use-cases/produtos/inativar-produto.use-case.js';
 import { ListarProdutosUseCase } from './application/use-cases/produtos/listar-produtos.use-case.js';
@@ -38,6 +41,7 @@ import { AreaArmazenamentoOrmEntity } from './infrastructure/database/entities/a
 import { UsuarioOrmEntity } from './infrastructure/database/entities/usuario.orm-entity.js';
 import { UsuarioRepository } from './infrastructure/database/repositories/usuario.repository.js';
 import { CreateUsuarios1797094914263 } from './infrastructure/database/migrations/1797094914263-CreateUsuarios.js';
+import { JwtStrategy } from './infrastructure/auth/jwt.strategy.js';
 import { ProdutosController } from './presentation/controllers/produtos.controller.js';
 import { CargasController } from './presentation/controllers/cargas.controller.js';
 import { ResponsaveisTecnicosController } from './presentation/controllers/responsaveis-tecnicos.controller.js';
@@ -49,6 +53,19 @@ import { ResponsaveisTecnicosController } from './presentation/controllers/respo
       envFilePath: '../.env',
       validate: validateEnvironment,
     }),
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        secret: config.getOrThrow<string>('JWT_SECRET'),
+        signOptions: {
+          expiresIn: config.getOrThrow<
+            NonNullable<JwtSignOptions['expiresIn']>
+          >('JWT_EXPIRES_IN'),
+        },
+      }),
+    }),
+    PassportModule.register({ defaultStrategy: 'jwt' }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
@@ -87,6 +104,8 @@ import { ResponsaveisTecnicosController } from './presentation/controllers/respo
   ],
   providers: [
     AppService,
+    AuthService,
+    JwtStrategy,
     TypeOrmProdutoQuimicoRepository,
     TypeOrmCargaQuimicaRepository,
     {
