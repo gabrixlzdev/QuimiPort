@@ -23,9 +23,12 @@ function criarRepositorio(
   return {
     salvar: async () => usuarioBase,
     buscarPorId: async () => usuarioBase,
+    buscarPorLogin: async () => usuarioBase,
     buscarCredenciaisPorLogin: async () => usuario,
     listar: async () => ({ usuarios: [], total: 0 }),
+    atualizar: async () => usuarioBase,
     desativar: async () => false,
+    contarAtivosPorPerfil: async () => 1,
   };
 }
 

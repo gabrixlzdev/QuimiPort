@@ -32,7 +32,7 @@ describe('validateEnvironment', () => {
         ...validConfig,
         ADMIN_INITIAL_LOGIN: 'admin',
       }),
-    ).toThrow('must be provided together');
+    ).toThrow('devem ser fornecidos juntos');
   });
 
   it('rejeita uma senha fraca para o administrador inicial', () => {

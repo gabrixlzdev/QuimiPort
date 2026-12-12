@@ -28,7 +28,13 @@ export type UsuarioParaSalvar = Pick<
 export interface FiltrosListagemUsuarios {
   pagina: number;
   limite: number;
+  perfil: PerfilUsuario;
   login?: string;
+}
+
+export interface DadosAtualizacaoUsuario {
+  nome: string;
+  email: string;
 }
 
 export interface ResultadoPaginadoUsuarios {

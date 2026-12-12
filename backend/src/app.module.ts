@@ -7,6 +7,10 @@ import { validateEnvironment } from './config/env.validation.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AuthService } from './application/services/auth.service.js';
+import { CadastrarUsuarioUseCase } from './application/use-cases/usuarios/cadastrar-usuario.use-case.js';
+import { ListarUsuariosUseCase } from './application/use-cases/usuarios/listar-usuarios.use-case.js';
+import { AtualizarUsuarioUseCase } from './application/use-cases/usuarios/atualizar-usuario.use-case.js';
+import { DesativarUsuarioUseCase } from './application/use-cases/usuarios/desativar-usuario.use-case.js';
 import { CadastrarProdutoUseCase } from './application/use-cases/produtos/cadastrar-produto.use-case.js';
 import { InativarProdutoUseCase } from './application/use-cases/produtos/inativar-produto.use-case.js';
 import { ListarProdutosUseCase } from './application/use-cases/produtos/listar-produtos.use-case.js';
@@ -42,9 +46,14 @@ import { UsuarioOrmEntity } from './infrastructure/database/entities/usuario.orm
 import { UsuarioRepository } from './infrastructure/database/repositories/usuario.repository.js';
 import { CreateUsuarios1797094914263 } from './infrastructure/database/migrations/1797094914263-CreateUsuarios.js';
 import { JwtStrategy } from './infrastructure/auth/jwt.strategy.js';
+import { JwtAuthGuard } from './presentation/auth/jwt-auth.guard.js';
+import { RolesGuard } from './presentation/auth/roles.guard.js';
 import { ProdutosController } from './presentation/controllers/produtos.controller.js';
 import { CargasController } from './presentation/controllers/cargas.controller.js';
 import { ResponsaveisTecnicosController } from './presentation/controllers/responsaveis-tecnicos.controller.js';
+import { AdministradoresController } from './presentation/controllers/administradores.controller.js';
+import { OperadoresController } from './presentation/controllers/operadores.controller.js';
+import { DespachantesController } from './presentation/controllers/despachantes.controller.js';
 
 @Module({
   imports: [
@@ -98,6 +107,9 @@ import { ResponsaveisTecnicosController } from './presentation/controllers/respo
   ],
   controllers: [
     AppController,
+    AdministradoresController,
+    OperadoresController,
+    DespachantesController,
     ProdutosController,
     CargasController,
     ResponsaveisTecnicosController,
@@ -106,6 +118,12 @@ import { ResponsaveisTecnicosController } from './presentation/controllers/respo
     AppService,
     AuthService,
     JwtStrategy,
+    JwtAuthGuard,
+    RolesGuard,
+    CadastrarUsuarioUseCase,
+    ListarUsuariosUseCase,
+    AtualizarUsuarioUseCase,
+    DesativarUsuarioUseCase,
     TypeOrmProdutoQuimicoRepository,
     TypeOrmCargaQuimicaRepository,
     {

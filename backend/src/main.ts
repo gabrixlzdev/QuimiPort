@@ -16,6 +16,10 @@ async function bootstrap() {
     .addTag('Produtos Químicos', 'Gerenciamento de produtos químicos cadastrados')
     .addTag('Cargas Químicas', 'Registro, controle de status, movimentação e auditoria de cargas')
     .addTag('Responsáveis Técnicos', 'Cadastro de responsáveis técnicos (CRQ/CREA)')
+    .addTag('Administradores', 'Gerenciamento de administradores')
+    .addTag('Operadores', 'Gerenciamento e autenticação de operadores')
+    .addTag('Despachantes', 'Gerenciamento e autenticação de despachantes')
+    .addBearerAuth()
     .build();
 
   const document = SwaggerModule.createDocument(app, config);

@@ -1,15 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { QueryFailedError, Repository } from 'typeorm';
 import {
   normalizarLogin,
+  type DadosAtualizacaoUsuario,
   type FiltrosListagemUsuarios,
   type ResultadoPaginadoUsuarios,
   type UsuarioComCredenciais,
   type UsuarioParaSalvar,
   type UsuarioPublico,
 } from '../../../domain/entities/usuario.entity.js';
+import { LoginUsuarioDuplicadoError } from '../../../domain/errors/usuario.errors.js';
+import { PerfilUsuario } from '../../../domain/enums.js';
 import type { IUsuarioRepository } from '../../../domain/repositories/iusuario.repository.interface.js';
 import { UsuarioOrmEntity } from '../entities/usuario.orm-entity.js';
 
@@ -26,13 +29,29 @@ export class UsuarioRepository implements IUsuarioRepository {
       id: usuario.id ?? randomUUID(),
       login: normalizarLogin(usuario.login),
     });
-    const savedEntity = await this.repository.save(entity);
 
-    return this.toPublico(savedEntity);
+    try {
+      const savedEntity = await this.repository.save(entity);
+      return this.toPublico(savedEntity);
+    } catch (error) {
+      if (this.isUniqueViolation(error)) {
+        throw new LoginUsuarioDuplicadoError();
+      }
+
+      throw error;
+    }
   }
 
   async buscarPorId(id: string): Promise<UsuarioPublico | null> {
     const entity = await this.repository.findOne({ where: { id } });
+
+    return entity ? this.toPublico(entity) : null;
+  }
+
+  async buscarPorLogin(login: string): Promise<UsuarioPublico | null> {
+    const entity = await this.repository.findOne({
+      where: { login: normalizarLogin(login) },
+    });
 
     return entity ? this.toPublico(entity) : null;
   }
@@ -56,6 +75,7 @@ export class UsuarioRepository implements IUsuarioRepository {
   ): Promise<ResultadoPaginadoUsuarios> {
     const query = this.repository
       .createQueryBuilder('usuario')
+      .where('usuario.perfil = :perfil', { perfil: filtros.perfil })
       .orderBy('usuario.login', 'ASC')
       .skip((filtros.pagina - 1) * filtros.limite)
       .take(filtros.limite);
@@ -74,10 +94,44 @@ export class UsuarioRepository implements IUsuarioRepository {
     };
   }
 
-  async desativar(id: string): Promise<boolean> {
-    const result = await this.repository.update({ id }, { ativo: false });
+  async atualizar(
+    id: string,
+    perfil: PerfilUsuario,
+    dados: DadosAtualizacaoUsuario,
+  ): Promise<UsuarioPublico | null> {
+    const result = await this.repository.update(
+      { id, perfil, ativo: true },
+      dados,
+    );
+
+    return result.affected ? this.buscarPorId(id) : null;
+  }
+
+  async desativar(id: string, perfil: PerfilUsuario): Promise<boolean> {
+    const result = await this.repository.update(
+      { id, perfil, ativo: true },
+      { ativo: false },
+    );
 
     return (result.affected ?? 0) > 0;
+  }
+
+  contarAtivosPorPerfil(perfil: PerfilUsuario): Promise<number> {
+    return this.repository.count({ where: { perfil, ativo: true } });
+  }
+
+  private isUniqueViolation(error: unknown): boolean {
+    if (!(error instanceof QueryFailedError)) {
+      return false;
+    }
+
+    const driverError: unknown = error.driverError;
+    return (
+      typeof driverError === 'object' &&
+      driverError !== null &&
+      'code' in driverError &&
+      driverError.code === '23505'
+    );
   }
 
   private toUsuario(entity: UsuarioOrmEntity): UsuarioComCredenciais {
