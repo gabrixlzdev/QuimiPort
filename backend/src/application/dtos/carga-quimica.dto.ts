@@ -10,6 +10,7 @@ export type RegistrarCargaInputDto = {
   destino: string;
   dataEntrada: Date;
   grupoCompatibilidade: string;
+  responsavelId?: string;
   autorizacaoSuperiorId?: string;
 };
 
@@ -42,6 +43,7 @@ export type AnexarDocumentoInputDto = {
   urlArquivo: string;
   dataEmissao: string;
   dataValidade: string;
+  responsavelId?: string;
 };
 
 export type DocumentoCargaOutputDto = {

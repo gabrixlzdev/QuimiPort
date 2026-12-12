@@ -107,6 +107,7 @@ export class RegistrarCargaUseCase {
       produtoQuimicoId: input.produtoQuimicoId,
       quantidade: quantidade.value,
       responsavelTecnicoId: input.responsavelTecnicoId,
+      registradoPorId: input.responsavelId,
       origem: input.origem,
       destino: input.destino,
       dataEntrada,

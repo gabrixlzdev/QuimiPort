@@ -17,7 +17,10 @@ import {
  * implementando estritamente os tipos de entrada definidos em `application/dtos/carga-quimica.dto.ts`.
  */
 
-export class RegistrarCargaBodyDto implements RegistrarCargaInputDto {
+export class RegistrarCargaBodyDto implements Omit<
+  RegistrarCargaInputDto,
+  'responsavelId'
+> {
   @ApiProperty({
     description:
       'Código alfanumérico identificador da carga (8 a 20 caracteres)',
@@ -86,7 +89,7 @@ export class RegistrarCargaBodyDto implements RegistrarCargaInputDto {
 
 export class AtualizarStatusCargaBodyDto implements Omit<
   AtualizarStatusCargaInputDto,
-  'cargaQuimicaId'
+  'cargaQuimicaId' | 'responsavelId'
 > {
   @ApiProperty({
     description: 'Novo status desejado para a carga química',
@@ -94,13 +97,6 @@ export class AtualizarStatusCargaBodyDto implements Omit<
     example: StatusCarga.EM_MOVIMENTACAO,
   })
   status: StatusCarga;
-
-  @ApiProperty({
-    description:
-      'Identificador do operador ou responsável pela alteração de status',
-    example: 'OP-SANTOS-101',
-  })
-  responsavelId: string;
 
   @ApiProperty({
     description: 'Motivo ou justificativa detalhada da alteração de status',
@@ -111,7 +107,7 @@ export class AtualizarStatusCargaBodyDto implements Omit<
 
 export class AnexarDocumentoBodyDto implements Omit<
   AnexarDocumentoInputDto,
-  'cargaQuimicaId'
+  'cargaQuimicaId' | 'responsavelId'
 > {
   @ApiProperty({
     description:
@@ -147,7 +143,7 @@ export class AnexarDocumentoBodyDto implements Omit<
 
 export class RealizarInspecaoBodyDto implements Omit<
   RealizarInspecaoInputDto,
-  'cargaQuimicaId' | 'dataSolicitacao' | 'dataRealizacao'
+  'cargaQuimicaId' | 'dataSolicitacao' | 'dataRealizacao' | 'inspetorId'
 > {
   @ApiPropertyOptional({
     description: 'ID pré-gerado para a inspeção, se aplicável',
@@ -168,12 +164,6 @@ export class RealizarInspecaoBodyDto implements Omit<
   dataRealizacao: string;
 
   @ApiProperty({
-    description: 'Identificador do inspetor responsável pela vistoria',
-    example: 'INSP-SANTOS-45',
-  })
-  inspetorId: string;
-
-  @ApiProperty({
     description: 'Parecer técnico da inspeção física da carga',
     enum: ['PENDENTE', 'APROVADO', 'REPROVADO'],
     example: 'APROVADO',
@@ -189,7 +179,7 @@ export class RealizarInspecaoBodyDto implements Omit<
 
 export class LiberarCargaBodyDto implements Omit<
   LiberarCargaInputDto,
-  'cargaQuimicaId'
+  'cargaQuimicaId' | 'responsavelId'
 > {
   @ApiProperty({
     description: 'Justificativa operacional e técnica para liberação da carga',
@@ -197,41 +187,23 @@ export class LiberarCargaBodyDto implements Omit<
       'Documentação completa e vistoria aprovada conforme protocolo de segurança.',
   })
   justificativa: string;
-
-  @ApiProperty({
-    description: 'ID do responsável ou gestor que autorizou a liberação',
-    example: 'GESTOR-PORTUARIO-01',
-  })
-  responsavelId: string;
 }
 
 export class BloquearCargaBodyDto implements Omit<
   BloquearCargaInputDto,
-  'cargaQuimicaId'
+  'cargaQuimicaId' | 'responsavelId'
 > {
   @ApiProperty({
     description: 'Motivo técnico do bloqueio imediato da carga',
     example: 'Avaria detectada no invólucro do contêiner durante a inspeção.',
   })
   motivo: string;
-
-  @ApiProperty({
-    description: 'ID do inspetor ou responsável pelo bloqueio',
-    example: 'INSP-SANTOS-45',
-  })
-  responsavelId: string;
 }
 
 export class AcaoCargaBodyDto implements Omit<
   AlterarStatusCargaInputDto,
-  'cargaQuimicaId'
+  'cargaQuimicaId' | 'responsavelId'
 > {
-  @ApiProperty({
-    description: 'ID do responsável técnico ou operador pela ação',
-    example: 'OP-SANTOS-101',
-  })
-  responsavelId: string;
-
   @ApiProperty({
     description: 'Motivo ou observação da operação realizada',
     example: 'Operação executada conforme plano de manobra portuária.',
