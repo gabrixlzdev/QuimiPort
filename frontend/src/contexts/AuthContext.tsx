@@ -1,130 +1,109 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactNode,
 } from 'react'
 import { jwtDecode } from 'jwt-decode'
-import { AUTH_TOKEN_KEY, apiClient } from '../services/apiClient'
+import { loginDespachante, loginOperador } from '../services/auth.service'
+import { AUTH_TOKEN_KEY } from '../services/apiClient'
 import type {
-  AuthUser,
-  LoginCredentials,
-  LoginResponse,
-  UserRole,
+  JwtPayload,
+  LoginCredentialsDto,
+  PerfilUsuario,
+  UserSession,
 } from '../types/auth.types'
 
+type PerfilLogin = Exclude<PerfilUsuario, 'ADMINISTRADOR'>
+
 interface AuthContextValue {
-  user: AuthUser | null
-  token: string | null
-  role: UserRole | null
+  user: UserSession | null
   isAuthenticated: boolean
   isLoading: boolean
-  login: (credentials: LoginCredentials) => Promise<void>
+  login: (
+    credentials: LoginCredentialsDto,
+    perfil: PerfilLogin,
+  ) => Promise<void>
   logout: () => void
-  hasRole: (allowedRoles: UserRole[]) => boolean
+  hasRole: (allowedRoles: PerfilUsuario[]) => boolean
 }
 
-interface DecodedToken {
-  exp?: number
-  sub?: string
-  id?: string
-  name?: string
-  email?: string
-  role?: string
-  perfil?: string
-  roles?: string[]
-}
+const PERFIS_USUARIO: readonly PerfilUsuario[] = [
+  'ADMINISTRADOR',
+  'OPERADOR',
+  'DESPACHANTE',
+]
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 
-function normalizeRole(value: unknown): UserRole | null {
-  if (typeof value !== 'string') {
-    return null
+function decodeSession(token: string): UserSession {
+  const payload = jwtDecode<JwtPayload>(token)
+
+  if (
+    typeof payload.sub !== 'string' ||
+    payload.sub.length === 0 ||
+    typeof payload.login !== 'string' ||
+    payload.login.length === 0 ||
+    !PERFIS_USUARIO.includes(payload.perfil) ||
+    typeof payload.iat !== 'number' ||
+    !Number.isFinite(payload.iat) ||
+    typeof payload.exp !== 'number' ||
+    !Number.isFinite(payload.exp) ||
+    payload.exp * 1000 <= Date.now()
+  ) {
+    throw new Error('Token inválido ou expirado.')
   }
 
-  const normalized = value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toUpperCase()
-    .replace(/[\s-]+/g, '_')
-
-  if (normalized.includes('ADMIN')) return 'ADMINISTRADOR'
-  if (normalized.includes('OPERADOR')) return 'OPERADOR'
-  if (normalized.includes('DESPACHANTE')) return 'DESPACHANTE'
-
-  return null
-}
-
-function getTokenRole(payload: DecodedToken): UserRole | null {
-  if (payload.role) {
-    return normalizeRole(payload.role)
-  }
-
-  if (payload.perfil) {
-    return normalizeRole(payload.perfil)
-  }
-
-  if (payload.roles) {
-    for (const role of payload.roles) {
-      const normalized = normalizeRole(role)
-      if (normalized) return normalized
-    }
-  }
-
-  return null
-}
-
-function createUser(payload: DecodedToken, role: UserRole): AuthUser {
   return {
-    id: payload.sub ?? payload.id,
-    name: payload.name,
-    email: payload.email,
-    role,
-  }
-}
-
-function restoreSession(): { token: string | null; user: AuthUser | null; role: UserRole | null } {
-  const token = localStorage.getItem(AUTH_TOKEN_KEY)
-
-  if (!token) {
-    return { token: null, user: null, role: null }
-  }
-
-  try {
-    const payload = jwtDecode<DecodedToken>(token)
-
-    if (payload.exp && payload.exp * 1000 <= Date.now()) {
-      localStorage.removeItem(AUTH_TOKEN_KEY)
-      return { token: null, user: null, role: null }
-    }
-
-    const role = getTokenRole(payload)
-    if (!role) {
-      localStorage.removeItem(AUTH_TOKEN_KEY)
-      return { token: null, user: null, role: null }
-    }
-
-    return { token, user: createUser(payload, role), role }
-  } catch {
-    localStorage.removeItem(AUTH_TOKEN_KEY)
-    return { token: null, user: null, role: null }
+    id: payload.sub,
+    login: payload.login,
+    perfil: payload.perfil,
   }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const restoredSession = restoreSession()
-  const [token, setToken] = useState<string | null>(restoredSession.token)
-  const [user, setUser] = useState<AuthUser | null>(restoredSession.user)
-  const [role, setRole] = useState<UserRole | null>(restoredSession.role)
-  const [isLoading] = useState(false)
+  const [user, setUser] = useState<UserSession | null>(null)
+  const [token, setToken] = useState<string | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
 
-  const logout = () => {
+  const logout = useCallback(() => {
     localStorage.removeItem(AUTH_TOKEN_KEY)
     setToken(null)
     setUser(null)
-    setRole(null)
-  }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+
+    void Promise.resolve().then(() => {
+      if (!active) {
+        return
+      }
+
+      const storedToken = localStorage.getItem(AUTH_TOKEN_KEY)
+
+      if (storedToken) {
+        try {
+          const restoredUser = decodeSession(storedToken)
+          setToken(storedToken)
+          setUser(restoredUser)
+        } catch {
+          localStorage.removeItem(AUTH_TOKEN_KEY)
+          setToken(null)
+          setUser(null)
+        }
+      }
+
+      setIsLoading(false)
+    })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     const handleUnauthorized = () => logout()
@@ -134,60 +113,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       window.removeEventListener('quimiport:unauthorized', handleUnauthorized)
     }
-  }, [])
+  }, [logout])
 
-  const login = async (credentials: LoginCredentials) => {
-    const response = await apiClient.post<LoginResponse>('/auth/login', credentials)
-    const receivedToken =
-      response.data.accessToken ??
-      response.data.access_token ??
-      response.data.token
+  const login = useCallback(
+    async (credentials: LoginCredentialsDto, perfil: PerfilLogin) => {
+      const response =
+        perfil === 'OPERADOR'
+          ? await loginOperador(credentials)
+          : await loginDespachante(credentials)
+      const receivedToken = response.accessToken
 
-    if (!receivedToken) {
-      throw new Error('A resposta de autenticação não contém um token.')
-    }
+      if (typeof receivedToken !== 'string' || receivedToken.length === 0) {
+        throw new Error('A resposta de autenticação não contém um token.')
+      }
 
-    const payload = jwtDecode<DecodedToken>(receivedToken)
+      const authenticatedUser = decodeSession(receivedToken)
 
-    if (payload.exp && payload.exp * 1000 <= Date.now()) {
-      throw new Error('O token recebido está expirado.')
-    }
+      if (authenticatedUser.perfil !== perfil) {
+        throw new Error('O perfil do token não corresponde ao perfil escolhido.')
+      }
 
-    const receivedRole =
-      response.data.user?.role ?? getTokenRole(payload)
-
-    if (!receivedRole) {
-      throw new Error('O usuário não possui um perfil válido.')
-    }
-
-    localStorage.setItem(AUTH_TOKEN_KEY, receivedToken)
-    setToken(receivedToken)
-    setRole(receivedRole)
-    setUser(response.data.user ?? createUser(payload, receivedRole))
-  }
-
-  const hasRole = (allowedRoles: UserRole[]) =>
-    role !== null && allowedRoles.includes(role)
-
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        token,
-        role,
-        isAuthenticated: Boolean(token && user),
-        isLoading,
-        login,
-        logout,
-        hasRole,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+      localStorage.setItem(AUTH_TOKEN_KEY, receivedToken)
+      setToken(receivedToken)
+      setUser(authenticatedUser)
+    },
+    [],
   )
+
+  const hasRole = useCallback(
+    (allowedRoles: PerfilUsuario[]) =>
+      user !== null && allowedRoles.includes(user.perfil),
+    [user],
+  )
+
+  const value = useMemo(
+    () => ({
+      user,
+      isAuthenticated: token !== null && user !== null,
+      isLoading,
+      login,
+      logout,
+      hasRole,
+    }),
+    [hasRole, isLoading, login, logout, token, user],
+  )
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
-export function useAuth() {
+// This hook is intentionally exported alongside the provider for the existing app API.
+// eslint-disable-next-line react-refresh/only-export-components
+export function useAuth(): AuthContextValue {
   const context = useContext(AuthContext)
 
   if (!context) {
