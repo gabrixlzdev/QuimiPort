@@ -6,8 +6,21 @@ import {
   Param,
   Patch,
   Post,
+  Req,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import { PerfilUsuario } from '../../domain/enums.js';
+import type { AuthenticatedRequest } from '../auth/authenticated-request.js';
+import { Roles } from '../auth/auth.decorators.js';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { RolesGuard } from '../auth/roles.guard.js';
 import { RegistrarCargaUseCase } from '../../application/use-cases/cargas/registrar-carga.use-case.js';
 import { ValidarDocumentacaoUseCase } from '../../application/use-cases/cargas/validar-documentacao.use-case.js';
 import { LiberarCargaUseCase } from '../../application/use-cases/cargas/liberar-carga.use-case.js';
@@ -33,6 +46,8 @@ import {
 import { toHttpException } from '../errors/domain-error-http.mapper.js';
 
 @ApiTags('Cargas Químicas')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('cargas')
 export class CargasController {
   constructor(
@@ -51,6 +66,11 @@ export class CargasController {
   ) {}
 
   @Get()
+  @Roles(
+    PerfilUsuario.ADMINISTRADOR,
+    PerfilUsuario.OPERADOR,
+    PerfilUsuario.DESPACHANTE,
+  )
   @ApiOperation({ summary: 'Listar todas as cargas químicas' })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -64,6 +84,11 @@ export class CargasController {
   }
 
   @Get(':id')
+  @Roles(
+    PerfilUsuario.ADMINISTRADOR,
+    PerfilUsuario.OPERADOR,
+    PerfilUsuario.DESPACHANTE,
+  )
   @ApiOperation({ summary: 'Buscar carga química por ID' })
   @ApiParam({ name: 'id', description: 'ID da carga química (ex: CRQ-...)' })
   @ApiResponse({
@@ -84,6 +109,7 @@ export class CargasController {
   }
 
   @Post()
+  @Roles(PerfilUsuario.OPERADOR, PerfilUsuario.ADMINISTRADOR)
   @ApiOperation({ summary: 'Registrar uma nova carga química' })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -105,14 +131,19 @@ export class CargasController {
   })
   async registrar(
     @Body() body: RegistrarCargaBodyDto,
+    @Req() request: AuthenticatedRequest,
   ): Promise<cargaQuimicaDto.CargaQuimicaOutputDto> {
-    const resultado = await this.registrarCargaUseCase.execute(body);
+    const resultado = await this.registrarCargaUseCase.execute({
+      ...body,
+      responsavelId: request.user.sub,
+    });
     if (resultado.kind === 'left') throw toHttpException(resultado.error);
 
     return resultado.value;
   }
 
   @Patch(':id/status')
+  @Roles(PerfilUsuario.OPERADOR, PerfilUsuario.ADMINISTRADOR)
   @ApiOperation({
     summary: 'Atualizar status da carga química (máquina de estados)',
   })
@@ -133,10 +164,12 @@ export class CargasController {
   async atualizarStatus(
     @Param('id') cargaQuimicaId: string,
     @Body() body: AtualizarStatusCargaBodyDto,
+    @Req() request: AuthenticatedRequest,
   ): Promise<{ mensagem: string }> {
     const resultado = await this.atualizarStatusCargaUseCase.execute({
       ...body,
       cargaQuimicaId,
+      responsavelId: request.user.sub,
     });
     if (resultado.kind === 'left') throw toHttpException(resultado.error);
 
@@ -144,6 +177,7 @@ export class CargasController {
   }
 
   @Post(':id/documentos')
+  @Roles(PerfilUsuario.OPERADOR, PerfilUsuario.ADMINISTRADOR)
   @ApiOperation({ summary: 'Anexar documento obrigatório à carga química' })
   @ApiParam({ name: 'id', description: 'ID da carga química' })
   @ApiResponse({
@@ -162,10 +196,12 @@ export class CargasController {
   async anexarDocumento(
     @Param('id') cargaQuimicaId: string,
     @Body() body: AnexarDocumentoBodyDto,
+    @Req() request: AuthenticatedRequest,
   ): Promise<cargaQuimicaDto.DocumentoCargaOutputDto> {
     const resultado = await this.anexarDocumentoUseCase.execute({
       ...body,
       cargaQuimicaId,
+      responsavelId: request.user.sub,
     });
     if (resultado.kind === 'left') throw toHttpException(resultado.error);
 
@@ -173,6 +209,7 @@ export class CargasController {
   }
 
   @Patch(':id/documentos/:documentoId/validar')
+  @Roles(PerfilUsuario.OPERADOR, PerfilUsuario.ADMINISTRADOR)
   @ApiOperation({ summary: 'Validar documento obrigatório de uma carga' })
   @ApiParam({ name: 'id', description: 'ID da carga química' })
   @ApiParam({
@@ -201,6 +238,7 @@ export class CargasController {
   }
 
   @Post(':id/inspecoes')
+  @Roles(PerfilUsuario.OPERADOR, PerfilUsuario.ADMINISTRADOR)
   @ApiOperation({
     summary: 'Registrar vistoria/inspeção física na carga química',
   })
@@ -221,10 +259,12 @@ export class CargasController {
   async registrarInspecao(
     @Param('id') cargaQuimicaId: string,
     @Body() body: RealizarInspecaoBodyDto,
+    @Req() request: AuthenticatedRequest,
   ): Promise<{ mensagem: string }> {
     const resultado = await this.realizarInspecaoUseCase.execute({
       ...body,
       cargaQuimicaId,
+      inspetorId: request.user.sub,
       dataSolicitacao: new Date(body.dataSolicitacao),
       dataRealizacao: new Date(body.dataRealizacao),
     });
@@ -234,6 +274,7 @@ export class CargasController {
   }
 
   @Post(':id/liberar')
+  @Roles(PerfilUsuario.OPERADOR, PerfilUsuario.ADMINISTRADOR)
   @ApiOperation({ summary: 'Liberar carga química para movimentação' })
   @ApiParam({ name: 'id', description: 'ID da carga química' })
   @ApiResponse({
@@ -256,10 +297,12 @@ export class CargasController {
   async liberar(
     @Param('id') cargaQuimicaId: string,
     @Body() body: LiberarCargaBodyDto,
+    @Req() request: AuthenticatedRequest,
   ): Promise<{ mensagem: string }> {
     const resultado = await this.liberarCargaUseCase.execute({
       ...body,
       cargaQuimicaId,
+      responsavelId: request.user.sub,
     });
     if (resultado.kind === 'left') throw toHttpException(resultado.error);
 
@@ -267,6 +310,7 @@ export class CargasController {
   }
 
   @Post(':id/bloquear')
+  @Roles(PerfilUsuario.OPERADOR, PerfilUsuario.ADMINISTRADOR)
   @ApiOperation({ summary: 'Bloquear carga química' })
   @ApiParam({ name: 'id', description: 'ID da carga química' })
   @ApiResponse({
@@ -284,10 +328,12 @@ export class CargasController {
   async bloquear(
     @Param('id') cargaQuimicaId: string,
     @Body() body: BloquearCargaBodyDto,
+    @Req() request: AuthenticatedRequest,
   ): Promise<{ mensagem: string }> {
     const resultado = await this.bloquearCargaUseCase.execute({
       ...body,
       cargaQuimicaId,
+      responsavelId: request.user.sub,
     });
     if (resultado.kind === 'left') throw toHttpException(resultado.error);
 
@@ -295,6 +341,7 @@ export class CargasController {
   }
 
   @Post(':id/iniciar-movimentacao')
+  @Roles(PerfilUsuario.OPERADOR, PerfilUsuario.ADMINISTRADOR)
   @ApiOperation({ summary: 'Iniciar movimentação de uma carga liberada' })
   @ApiParam({ name: 'id', description: 'ID da carga química' })
   @ApiResponse({
@@ -312,10 +359,12 @@ export class CargasController {
   async iniciarMovimentacao(
     @Param('id') cargaQuimicaId: string,
     @Body() body: AcaoCargaBodyDto,
+    @Req() request: AuthenticatedRequest,
   ): Promise<{ mensagem: string }> {
     const resultado = await this.iniciarMovimentacaoUseCase.execute({
       ...body,
       cargaQuimicaId,
+      responsavelId: request.user.sub,
     });
     if (resultado.kind === 'left') throw toHttpException(resultado.error);
 
@@ -323,6 +372,7 @@ export class CargasController {
   }
 
   @Post(':id/concluir-movimentacao')
+  @Roles(PerfilUsuario.OPERADOR, PerfilUsuario.ADMINISTRADOR)
   @ApiOperation({ summary: 'Concluir movimentação e finalizar a carga' })
   @ApiParam({ name: 'id', description: 'ID da carga química' })
   @ApiResponse({
@@ -341,10 +391,12 @@ export class CargasController {
   async concluirMovimentacao(
     @Param('id') cargaQuimicaId: string,
     @Body() body: AcaoCargaBodyDto,
+    @Req() request: AuthenticatedRequest,
   ): Promise<{ mensagem: string }> {
     const resultado = await this.concluirMovimentacaoUseCase.execute({
       ...body,
       cargaQuimicaId,
+      responsavelId: request.user.sub,
     });
     if (resultado.kind === 'left') throw toHttpException(resultado.error);
 
@@ -352,6 +404,7 @@ export class CargasController {
   }
 
   @Post(':id/cancelar')
+  @Roles(PerfilUsuario.OPERADOR, PerfilUsuario.ADMINISTRADOR)
   @ApiOperation({ summary: 'Cancelar carga química' })
   @ApiParam({ name: 'id', description: 'ID da carga química' })
   @ApiResponse({
@@ -370,10 +423,12 @@ export class CargasController {
   async cancelar(
     @Param('id') cargaQuimicaId: string,
     @Body() body: AcaoCargaBodyDto,
+    @Req() request: AuthenticatedRequest,
   ): Promise<{ mensagem: string }> {
     const resultado = await this.cancelarCargaUseCase.execute({
       ...body,
       cargaQuimicaId,
+      responsavelId: request.user.sub,
     });
     if (resultado.kind === 'left') throw toHttpException(resultado.error);
 

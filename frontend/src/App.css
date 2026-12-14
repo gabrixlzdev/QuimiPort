@@ -1,0 +1,63 @@
+.route-loading,
+.access-denied {
+  display: grid;
+  min-height: 100svh;
+  align-content: center;
+  justify-items: center;
+  padding: 24px;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.access-denied h1 {
+  margin: 0 0 12px;
+  font-size: 32px;
+}
+
+.protected-page {
+  min-height: 100svh;
+}
+
+.protected-page__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px max(24px, calc((100vw - 1120px) / 2));
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  text-align: left;
+}
+
+.protected-page__header p {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.protected-page__header span {
+  font-size: 14px;
+}
+
+.protected-page__header button {
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  cursor: pointer;
+}
+
+.protected-page__content {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 48px 24px;
+  text-align: left;
+}
+
+.protected-page__content h1 {
+  margin: 0 0 12px;
+  font-size: 36px;
+}

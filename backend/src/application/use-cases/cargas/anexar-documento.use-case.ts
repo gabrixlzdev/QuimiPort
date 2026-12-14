@@ -36,7 +36,7 @@ export class AnexarDocumentoUseCase {
     });
     if (documento.kind === 'left') return documento;
 
-    const anexado = carga.anexarDocumento(documento.value);
+    const anexado = carga.anexarDocumento(documento.value, input.responsavelId);
     if (anexado.kind === 'left') return anexado;
 
     await this.cargaRepository.salvar(carga);

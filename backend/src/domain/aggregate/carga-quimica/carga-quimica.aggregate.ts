@@ -32,6 +32,7 @@ export type CargaQuimicaAggregateProps = {
   produtoQuimicoId: string;
   quantidade: QuantidadeCarga;
   responsavelTecnicoId: string;
+  registradoPorId?: string;
   origem: string;
   destino: string;
   dataEntrada: Date;
@@ -125,7 +126,7 @@ export class CargaQuimicaAggregate {
       statusAnterior: null,
       statusNovo: this.statusAtual,
       data: new Date(this.dataCriacao),
-      responsavelId: this.responsavelTecnicoId,
+      responsavelId: props.registradoPorId ?? this.responsavelTecnicoId,
       motivo: 'Carga criada.',
     });
   }
@@ -210,8 +211,7 @@ export class CargaQuimicaAggregate {
       if (indice === 0) {
         if (
           evento.statusNovo !== carga.status ||
-          evento.data.getTime() !== carga.dataCriacao.getTime() ||
-          evento.responsavelId !== carga.responsavelTecnicoId
+          evento.data.getTime() !== carga.dataCriacao.getTime()
         ) {
           throw new Error(
             'Histórico de status persistido não corresponde à criação da carga.',
@@ -344,6 +344,7 @@ export class CargaQuimicaAggregate {
 
   anexarDocumento(
     documento: DocumentoCarga,
+    responsavelId = this.responsavelTecnicoId,
   ): Either<AnexoDocumentoError, void> {
     const imutavel = this.verificarImutabilidade();
     if (imutavel.kind === 'left') return imutavel;
@@ -351,7 +352,7 @@ export class CargaQuimicaAggregate {
     if (this.status === StatusCarga.REGISTRADA) {
       const inicioAnalise = this.changeStatus(
         StatusCarga.EM_ANALISE,
-        this.responsavelTecnicoId,
+        responsavelId,
         `Documento ${documento.tipoDocumento} anexado para análise.`,
       );
       if (inicioAnalise.kind === 'left') return inicioAnalise;

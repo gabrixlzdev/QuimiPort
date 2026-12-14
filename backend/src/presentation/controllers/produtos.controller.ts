@@ -7,8 +7,19 @@ import {
   Patch,
   Post,
   Put,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import { PerfilUsuario } from '../../domain/enums.js';
+import { Roles } from '../auth/auth.decorators.js';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { RolesGuard } from '../auth/roles.guard.js';
 import { CadastrarProdutoUseCase } from '../../application/use-cases/produtos/cadastrar-produto.use-case.js';
 import { ListarProdutosUseCase } from '../../application/use-cases/produtos/listar-produtos.use-case.js';
 import { BuscarProdutoUseCase } from '../../application/use-cases/produtos/buscar-produto.use-case.js';
@@ -22,6 +33,8 @@ import {
 import { toHttpException } from '../errors/domain-error-http.mapper.js';
 
 @ApiTags('Produtos Químicos')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('produtos-quimicos')
 export class ProdutosController {
   constructor(
@@ -33,6 +46,7 @@ export class ProdutosController {
   ) {}
 
   @Post()
+  @Roles(PerfilUsuario.OPERADOR, PerfilUsuario.ADMINISTRADOR)
   @ApiOperation({ summary: 'Cadastrar um novo produto químico' })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -57,6 +71,11 @@ export class ProdutosController {
   }
 
   @Get()
+  @Roles(
+    PerfilUsuario.ADMINISTRADOR,
+    PerfilUsuario.OPERADOR,
+    PerfilUsuario.DESPACHANTE,
+  )
   @ApiOperation({ summary: 'Listar todos os produtos químicos cadastrados' })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -70,6 +89,11 @@ export class ProdutosController {
   }
 
   @Get(':id')
+  @Roles(
+    PerfilUsuario.ADMINISTRADOR,
+    PerfilUsuario.OPERADOR,
+    PerfilUsuario.DESPACHANTE,
+  )
   @ApiOperation({ summary: 'Buscar produto químico por ID' })
   @ApiParam({
     name: 'id',
@@ -93,6 +117,7 @@ export class ProdutosController {
   }
 
   @Put(':id')
+  @Roles(PerfilUsuario.OPERADOR, PerfilUsuario.ADMINISTRADOR)
   @ApiOperation({
     summary: 'Atualizar dados cadastrais de um produto químico',
   })
@@ -127,6 +152,7 @@ export class ProdutosController {
   }
 
   @Patch(':id/inativar')
+  @Roles(PerfilUsuario.OPERADOR, PerfilUsuario.ADMINISTRADOR)
   @ApiOperation({ summary: 'Inativar um produto químico' })
   @ApiParam({
     name: 'id',

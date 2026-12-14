@@ -74,6 +74,30 @@ const criarProdutoExistente = async () => {
 };
 
 describe('RegistrarCargaUseCase', () => {
+  it('registra o criador autenticado no evento inicial da carga', async () => {
+    const cargas = new InMemoryCargaQuimicaRepository();
+    const responsaveis = await criarResponsavelExistente();
+    const produtos = await criarProdutoExistente();
+    const useCase = new RegistrarCargaUseCase(
+      cargas,
+      responsaveis,
+      produtos,
+      agora,
+    );
+
+    const criada = getOrThrow(
+      await useCase.execute({
+        ...input,
+        responsavelId: 'authenticated-user-id',
+      }),
+    );
+    const carga = await cargas.buscarPorId(criada.id);
+
+    expect(carga?.historicoStatus[0].responsavelId).toBe(
+      'authenticated-user-id',
+    );
+  });
+
   it('não registra carga quando o responsável técnico não existe', async () => {
     const cargas = new InMemoryCargaQuimicaRepository();
     const responsaveis = new InMemoryResponsavelTecnicoRepository();
