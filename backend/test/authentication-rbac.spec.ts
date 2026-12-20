@@ -28,6 +28,7 @@ import { AtualizarProdutoUseCase } from '../src/application/use-cases/produtos/a
 import { BuscarProdutoUseCase } from '../src/application/use-cases/produtos/buscar-produto.use-case.js';
 import { InativarProdutoUseCase } from '../src/application/use-cases/produtos/inativar-produto.use-case.js';
 import { ListarProdutosUseCase } from '../src/application/use-cases/produtos/listar-produtos.use-case.js';
+import { CadastrarResponsavelTecnicoUseCase } from '../src/application/use-cases/responsaveis/cadastrar-responsavel-tecnico.use-case.js';
 import {
   normalizarLogin,
   type UsuarioComCredenciais,
@@ -39,6 +40,7 @@ import { CargasController } from '../src/presentation/controllers/cargas.control
 import { DespachantesController } from '../src/presentation/controllers/despachantes.controller.js';
 import { OperadoresController } from '../src/presentation/controllers/operadores.controller.js';
 import { ProdutosController } from '../src/presentation/controllers/produtos.controller.js';
+import { ResponsaveisTecnicosController } from '../src/presentation/controllers/responsaveis-tecnicos.controller.js';
 import { JwtAuthGuard } from '../src/presentation/auth/jwt-auth.guard.js';
 import { RolesGuard } from '../src/presentation/auth/roles.guard.js';
 
@@ -64,6 +66,7 @@ const mockUseCases = [
   BuscarProdutoUseCase,
   InativarProdutoUseCase,
   ListarProdutosUseCase,
+  CadastrarResponsavelTecnicoUseCase,
   AtualizarUsuarioUseCase,
   CadastrarUsuarioUseCase,
   DesativarUsuarioUseCase,
@@ -124,6 +127,7 @@ describe('Autenticação e RBAC (HTTP)', () => {
         DespachantesController,
         ProdutosController,
         CargasController,
+        ResponsaveisTecnicosController,
       ],
       providers: [
         AuthService,
@@ -173,6 +177,10 @@ describe('Autenticação e RBAC (HTTP)', () => {
   it('returns 401 for protected requests without a token', async () => {
     await request(app.getHttpServer()).get('/produtos-quimicos').expect(401);
     await request(app.getHttpServer()).post('/cargas').send({}).expect(401);
+    await request(app.getHttpServer())
+      .post('/responsaveis-tecnicos')
+      .send({})
+      .expect(401);
   });
 
   it('returns 403 when a despachante attempts to write products or cargos', async () => {
@@ -195,6 +203,11 @@ describe('Autenticação e RBAC (HTTP)', () => {
       .expect(403);
     await request(server)
       .post('/cargas')
+      .set('Authorization', authorization)
+      .send({})
+      .expect(403);
+    await request(server)
+      .post('/responsaveis-tecnicos')
       .set('Authorization', authorization)
       .send({})
       .expect(403);
