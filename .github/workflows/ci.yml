@@ -37,3 +37,118 @@ jobs:
       - name: Compilar o projeto (Build)
         run: npm run build
         working-directory: backend
+
+  e2e:
+    name: Testes E2E (PostgreSQL)
+    runs-on: ubuntu-latest
+
+    # Banco real em container, com as mesmas credenciais do .env.example
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: quimiport
+          POSTGRES_PASSWORD: quimiport
+          POSTGRES_DB: quimiport
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U quimiport -d quimiport"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: quimiport
+      POSTGRES_PASSWORD: quimiport
+      POSTGRES_DB: quimiport
+      # Segredo usado apenas no pipeline; a API exige no mínimo 32 caracteres
+      JWT_SECRET: segredo-de-teste-do-pipeline-com-mais-de-32-caracteres
+      JWT_EXPIRES_IN: 1d
+
+    steps:
+      - name: Baixar o código do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar o Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Instalar dependências
+        run: npm ci
+        working-directory: backend
+
+      - name: Rodar testes E2E contra o PostgreSQL
+        run: npm run test:e2e
+        working-directory: backend
+
+  frontend:
+    name: Frontend - Lint e Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar o código do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar o Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependências
+        run: npm ci
+        working-directory: frontend
+
+      - name: Checar qualidade do código (Lint)
+        run: npm run lint
+        working-directory: frontend
+
+      - name: Compilar o projeto (Build)
+        run: npm run build
+        working-directory: frontend
+
+  docker:
+    name: Docker - Build e Subida da Stack
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar o código do repositório
+        uses: actions/checkout@v4
+
+      - name: Criar o .env a partir do .env.example
+        run: |
+          cp .env.example .env
+          sed -i "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -hex 32)|" .env
+
+      - name: Validar o docker-compose.yml
+        run: docker compose config --quiet
+
+      - name: Construir as imagens e subir API + banco
+        run: docker compose up -d --build
+
+      - name: Aguardar a API responder (Swagger)
+        run: |
+          for tentativa in $(seq 1 30); do
+            if curl -sf http://localhost:3000/api/docs > /dev/null; then
+              echo "API respondendo após ${tentativa} tentativa(s)."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "A API não respondeu em 60 segundos."
+          exit 1
+
+      - name: Exibir logs dos containers em caso de falha
+        if: failure()
+        run: docker compose logs
+
+      - name: Derrubar os containers
+        if: always()
+        run: docker compose down -v
