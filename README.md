@@ -71,12 +71,20 @@ cp .env.example .env
 
 | Variável | Descrição | Valor Padrão no `.env.example` |
 | :--- | :--- | :---: |
-| `PORT` | Porta HTTP em que a API NestJS escuta | `3000` |
+| `PORT` | Porta HTTP em que a API NestJS escuta (opcional) | não definida (usa `3000`) |
 | `POSTGRES_HOST` | Host do banco (no Docker use `db`, localmente `localhost`) | `localhost` |
 | `POSTGRES_PORT` | Porta exposta do PostgreSQL | `5432` |
-| `POSTGRES_USER` | Usuário administrador do banco de dados | `postgres` |
-| `POSTGRES_PASSWORD` | Senha de acesso ao banco | `postgres` |
+| `POSTGRES_USER` | Usuário administrador do banco de dados | `quimiport` |
+| `POSTGRES_PASSWORD` | Senha de acesso ao banco | `quimiport` |
 | `POSTGRES_DB` | Nome do banco de dados da aplicação | `quimiport` |
+| `JWT_SECRET` | Segredo usado para assinar os tokens JWT (**mínimo de 32 caracteres**) | gerar localmente |
+| `JWT_EXPIRES_IN` | Tempo de validade do token (ex.: `15m`, `12h`, `1d`) | `1d` |
+| `ADMIN_INITIAL_LOGIN` | Login do Administrador inicial criado pelo seed | vazio |
+| `ADMIN_INITIAL_PASSWORD` | Senha do Administrador inicial criado pelo seed | vazio |
+
+> ⚠️ A API não inicia sem um `JWT_SECRET` válido. Para gerar um segredo: `openssl rand -base64 48`.
+>
+> `ADMIN_INITIAL_LOGIN` e `ADMIN_INITIAL_PASSWORD` devem ser preenchidas juntas (ou ambas vazias). Elas só são usadas pelo seed do Administrador inicial (ver seção 7).
 
 ---
 
@@ -139,11 +147,50 @@ Com a aplicação em execução, acesse a documentação interativa completa pel
 
 👉 **[http://localhost:3000/api/docs](http://localhost:3000/api/docs)**
 
-A interface visual do Swagger permite testar todos os endpoints, inspecionar esquemas de entrada e saída (JSON), visualizar exemplos práticos e conferir os possíveis códigos de retorno HTTP (200, 201, 400, 404, 409 e 422).
+A interface visual do Swagger permite testar todos os endpoints, inspecionar esquemas de entrada e saída (JSON), visualizar exemplos práticos e conferir os possíveis códigos de retorno HTTP (200, 201, 400, 401, 403, 404, 409 e 422).
+
+### 🔐 Autenticação (JWT) e Primeiro Acesso
+
+Com exceção das rotas de login, todos os endpoints exigem um token JWT enviado no cabeçalho `Authorization: Bearer <token>`. O acesso é controlado por perfil:
+
+| Perfil | O que pode fazer |
+| :--- | :--- |
+| `ADMINISTRADOR` | Gerencia administradores e operadores, além de todas as permissões do operador |
+| `OPERADOR` | Cadastra e altera produtos, registra e opera cargas, cadastra responsáveis técnicos e gerencia despachantes |
+| `DESPACHANTE` | Apenas consulta produtos e cargas |
+
+**1. Criar o Administrador inicial (seed):** preencha `ADMIN_INITIAL_LOGIN` e `ADMIN_INITIAL_PASSWORD` no `.env` e execute o seed uma única vez. Se o administrador já existir, o seed é ignorado.
+
+```bash
+# Com Docker (o up -d recria a API caso o .env tenha sido alterado)
+docker compose up -d
+docker compose exec api node dist/infrastructure/database/seed-admin.js
+
+# Executando localmente (dentro da pasta backend/)
+npm run seed:admin
+```
+
+**2. Obter o token:** cada perfil possui sua rota de login (rotas públicas):
+
+- `POST /administradores/autenticacao`
+- `POST /operadores/autenticacao`
+- `POST /despachantes/autenticacao`
+
+```json
+{ "login": "admin", "senha": "sua-senha" }
+```
+
+A resposta contém o `accessToken`, que deve ser enviado nas demais requisições.
+
+**3. Usar no Swagger:** clique em **Authorize**, cole o `accessToken` e confirme. A partir daí todas as chamadas feitas pela interface seguem autenticadas.
+
+**4. Criar os demais usuários:** autenticado como administrador, cadastre operadores em `POST /operadores`. Operadores e administradores cadastram despachantes em `POST /despachantes`.
 
 ---
 
 ## 🛣️ 8. Principais Endpoints da API
+
+> Todas as rotas abaixo exigem autenticação (ver seção 7). Consultas (`GET`) de produtos e cargas são liberadas para todos os perfis; as operações de escrita exigem perfil `OPERADOR` ou `ADMINISTRADOR`.
 
 ### Produtos Químicos (`/produtos-quimicos`)
 - `POST /produtos-quimicos` — Cadastra um novo produto químico perigoso (valida nome, número ONU e classe de risco).
@@ -168,6 +215,12 @@ A interface visual do Swagger permite testar todos os endpoints, inspecionar esq
 
 ### Responsáveis Técnicos (`/responsaveis-tecnicos`)
 - `POST /responsaveis-tecnicos` — Cadastra um profissional responsável habilitado com CPF e CRQ/CREA.
+
+### Usuários e Autenticação
+- `POST /administradores/autenticacao`, `POST /operadores/autenticacao`, `POST /despachantes/autenticacao` — Login de cada perfil; retorna o token JWT.
+- `GET /administradores`, `PUT /administradores/:id`, `DELETE /administradores/:id` — Gerenciamento de administradores (somente `ADMINISTRADOR`).
+- `POST /operadores`, `GET /operadores`, `PUT /operadores/:id`, `DELETE /operadores/:id` — Gerenciamento de operadores (somente `ADMINISTRADOR`).
+- `POST /despachantes`, `GET /despachantes`, `PUT /despachantes/:id`, `DELETE /despachantes/:id` — Gerenciamento de despachantes (`ADMINISTRADOR` ou `OPERADOR`).
 
 ---
 
