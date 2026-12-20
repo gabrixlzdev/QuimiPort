@@ -21,8 +21,9 @@ export class CadastrarResponsavelTecnicoBodyDto
   cpf: string;
 
   @ApiProperty({
-    description: 'Número do registro profissional no conselho de classe (CRQ ou CREA)',
-    example: 'CRQ 12345-IV',
+    description:
+      'Número do registro profissional no conselho de classe: CRQ ou CREA seguido de 3 a 7 dígitos (espaço ou hífen opcional)',
+    example: 'CRQ 12345',
   })
   registroProfissional: string;
 
