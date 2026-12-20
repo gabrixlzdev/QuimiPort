@@ -92,7 +92,8 @@ export class AtualizarStatusCargaBodyDto implements Omit<
   'cargaQuimicaId' | 'responsavelId'
 > {
   @ApiProperty({
-    description: 'Novo status desejado para a carga química',
+    description:
+      'Novo status desejado para a carga química. Aceita LIBERADA, BLOQUEADA, EM_MOVIMENTACAO, FINALIZADA e CANCELADA. EM_ANALISE é aplicado automaticamente ao anexar um documento (POST /cargas/:id/documentos) e EM_INSPECAO ao registrar uma inspeção (POST /cargas/:id/inspecoes).',
     enum: StatusCarga,
     example: StatusCarga.EM_MOVIMENTACAO,
   })

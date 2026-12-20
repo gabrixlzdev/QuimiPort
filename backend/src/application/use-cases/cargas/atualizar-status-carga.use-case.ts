@@ -6,6 +6,7 @@ import {
 import { StatusCarga } from '../../../domain/enums.js';
 import {
   CargaNaoEncontradaError,
+  StatusDefinidoPorEventoError,
   TransicaoStatusInvalidaError,
 } from '../../../domain/errors/carga-quimica.errors.js';
 import { CargaQuimicaRepository } from '../../../domain/repositories/carga-quimica.repository.interface.js';
@@ -16,7 +17,8 @@ export type AtualizarStatusCargaError =
   | CargaNaoEncontradaError
   | LiberacaoCargaError
   | BloqueioCargaError
-  | AlteracaoStatusError;
+  | AlteracaoStatusError
+  | StatusDefinidoPorEventoError;
 
 export class AtualizarStatusCargaUseCase {
   constructor(private readonly cargaRepository: CargaQuimicaRepository) {}
@@ -40,10 +42,16 @@ export class AtualizarStatusCargaUseCase {
     carga: Awaited<ReturnType<CargaQuimicaRepository['buscarPorId']>> & object,
     input: AtualizarStatusCargaInputDto,
   ): Either<
-    LiberacaoCargaError | BloqueioCargaError | AlteracaoStatusError,
+    | LiberacaoCargaError
+    | BloqueioCargaError
+    | AlteracaoStatusError
+    | StatusDefinidoPorEventoError,
     void
   > {
     switch (input.status) {
+      case StatusCarga.EM_ANALISE:
+      case StatusCarga.EM_INSPECAO:
+        return left(new StatusDefinidoPorEventoError(input.status));
       case StatusCarga.LIBERADA:
         return carga.liberarCarga(input.motivo, input.responsavelId);
       case StatusCarga.BLOQUEADA:
@@ -55,7 +63,9 @@ export class AtualizarStatusCargaUseCase {
       case StatusCarga.CANCELADA:
         return carga.cancelarCarga(input.responsavelId, input.motivo);
       default:
-        return left(new TransicaoStatusInvalidaError(carga.status, input.status));
+        return left(
+          new TransicaoStatusInvalidaError(carga.status, input.status),
+        );
     }
   }
 }
