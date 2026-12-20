@@ -35,6 +35,7 @@ import {
 import { PerfilUsuario } from '../src/domain/enums.js';
 import type { IUsuarioRepository } from '../src/domain/repositories/iusuario.repository.interface.js';
 import { JwtStrategy } from '../src/infrastructure/auth/jwt.strategy.js';
+import { AdministradoresController } from '../src/presentation/controllers/administradores.controller.js';
 import { CargasController } from '../src/presentation/controllers/cargas.controller.js';
 import { DespachantesController } from '../src/presentation/controllers/despachantes.controller.js';
 import { OperadoresController } from '../src/presentation/controllers/operadores.controller.js';
@@ -45,6 +46,7 @@ import { RolesGuard } from '../src/presentation/auth/roles.guard.js';
 const JWT_SECRET = 'test-only-secret-that-is-long-enough-for-jwt';
 const operatorPassword = 'operator-password-123';
 const dispatcherPassword = 'dispatcher-password-123';
+const adminPassword = 'admin-password-123';
 
 const mockUseCases = [
   AtualizarStatusCargaUseCase,
@@ -74,11 +76,13 @@ describe('Autenticação e RBAC (HTTP)', () => {
   let app: INestApplication;
   let operator: UsuarioComCredenciais;
   let dispatcher: UsuarioComCredenciais;
+  let admin: UsuarioComCredenciais;
 
   beforeAll(async () => {
-    const [operatorHash, dispatcherHash] = await Promise.all([
+    const [operatorHash, dispatcherHash, adminHash] = await Promise.all([
       bcrypt.hash(operatorPassword, 4),
       bcrypt.hash(dispatcherPassword, 4),
+      bcrypt.hash(adminPassword, 4),
     ]);
     const now = new Date();
     operator = {
@@ -101,8 +105,17 @@ describe('Autenticação e RBAC (HTTP)', () => {
       senhaHash: dispatcherHash,
       perfil: PerfilUsuario.DESPACHANTE,
     };
+    admin = {
+      ...operator,
+      id: '550e8400-e29b-41d4-a716-446655440003',
+      nome: 'Administrador de teste',
+      login: 'administrador',
+      email: 'administrador@example.test',
+      senhaHash: adminHash,
+      perfil: PerfilUsuario.ADMINISTRADOR,
+    };
 
-    const users = [operator, dispatcher];
+    const users = [operator, dispatcher, admin];
     const usuarioRepository = {
       buscarCredenciaisPorLogin: async (login: string) =>
         users.find((user) => user.login === normalizarLogin(login)) ?? null,
@@ -120,6 +133,7 @@ describe('Autenticação e RBAC (HTTP)', () => {
         JwtModule.register({ secret: JWT_SECRET }),
       ],
       controllers: [
+        AdministradoresController,
         OperadoresController,
         DespachantesController,
         ProdutosController,
@@ -167,6 +181,29 @@ describe('Autenticação e RBAC (HTTP)', () => {
     await request(app.getHttpServer())
       .post('/operadores/autenticacao')
       .send({ login: 'operador', senha: 'wrong-password' })
+      .expect(401);
+  });
+
+  it('allows an administrador to log in only through the administradores route', async () => {
+    const server = app.getHttpServer();
+
+    const validLogin = await request(server)
+      .post('/administradores/autenticacao')
+      .send({ login: admin.login, senha: adminPassword })
+      .expect(201);
+
+    expect(validLogin.body).toMatchObject({
+      tokenType: 'Bearer',
+      accessToken: expect.any(String),
+    });
+
+    await request(server)
+      .post('/operadores/autenticacao')
+      .send({ login: admin.login, senha: adminPassword })
+      .expect(401);
+    await request(server)
+      .post('/administradores/autenticacao')
+      .send({ login: operator.login, senha: operatorPassword })
       .expect(401);
   });
 

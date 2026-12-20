@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Post,
   Put,
   Query,
   UseGuards,
@@ -20,12 +21,14 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { AuthService } from '../../application/services/auth.service.js';
 import { AtualizarUsuarioUseCase } from '../../application/use-cases/usuarios/atualizar-usuario.use-case.js';
 import { DesativarUsuarioUseCase } from '../../application/use-cases/usuarios/desativar-usuario.use-case.js';
 import { ListarUsuariosUseCase } from '../../application/use-cases/usuarios/listar-usuarios.use-case.js';
 import { PerfilUsuario } from '../../domain/enums.js';
 import {
   AtualizarUsuarioBodyDto,
+  AutenticacaoUsuarioBodyDto,
   PaginacaoUsuariosQueryDto,
 } from '../dtos/usuario.request.dto.js';
 import { UsuarioResponseDto } from '../dtos/usuario.response.dto.js';
@@ -35,7 +38,7 @@ import {
 } from './usuario-controller.helpers.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
-import { Roles } from '../auth/auth.decorators.js';
+import { Public, Roles } from '../auth/auth.decorators.js';
 
 @ApiTags('Administradores')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -52,6 +55,7 @@ export class AdministradoresController {
     private readonly listarUsuariosUseCase: ListarUsuariosUseCase,
     private readonly atualizarUsuarioUseCase: AtualizarUsuarioUseCase,
     private readonly desativarUsuarioUseCase: DesativarUsuarioUseCase,
+    private readonly authService: AuthService,
   ) {}
 
   @Get()
@@ -109,6 +113,17 @@ export class AdministradoresController {
   async desativar(@Param('id') id: string): Promise<void> {
     await executarComErroDeDominio(
       this.desativarUsuarioUseCase.execute(id, PerfilUsuario.ADMINISTRADOR),
+    );
+  }
+
+  @Post('autenticacao')
+  @Public()
+  @ApiOperation({ summary: 'Autenticar um administrador' })
+  async autenticar(@Body() body: AutenticacaoUsuarioBodyDto) {
+    return this.authService.autenticar(
+      body.login,
+      body.senha,
+      PerfilUsuario.ADMINISTRADOR,
     );
   }
 }
