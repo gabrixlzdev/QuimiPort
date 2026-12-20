@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   HttpStatus,
+  Logger,
   Param,
   Patch,
   Post,
@@ -50,6 +51,8 @@ import { toHttpException } from '../errors/domain-error-http.mapper.js';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('cargas')
 export class CargasController {
+  private readonly logger = new Logger(CargasController.name);
+
   constructor(
     private readonly registrarCargaUseCase: RegistrarCargaUseCase,
     private readonly validarDocumentacaoUseCase: ValidarDocumentacaoUseCase,
@@ -139,7 +142,11 @@ export class CargasController {
     });
     if (resultado.kind === 'left') throw toHttpException(resultado.error);
 
-    return resultado.value;
+    const carga = resultado.value;
+    this.logger.log(
+      `Carga registrada: id=${carga.id}, codigo=${carga.codigoIdentificacao}, produto=${carga.produtoQuimicoId}, status=${carga.status}, responsavel=${request.user.sub}`,
+    );
+    return carga;
   }
 
   @Patch(':id/status')
@@ -173,6 +180,9 @@ export class CargasController {
     });
     if (resultado.kind === 'left') throw toHttpException(resultado.error);
 
+    this.logger.log(
+      `Status da carga alterado: id=${cargaQuimicaId}, novoStatus=${body.status}, responsavel=${request.user.sub}`,
+    );
     return { mensagem: 'Status da carga atualizado com sucesso.' };
   }
 
@@ -306,6 +316,9 @@ export class CargasController {
     });
     if (resultado.kind === 'left') throw toHttpException(resultado.error);
 
+    this.logger.log(
+      `Carga liberada: id=${cargaQuimicaId}, responsavel=${request.user.sub}`,
+    );
     return { mensagem: 'Carga liberada com sucesso.' };
   }
 
@@ -337,6 +350,9 @@ export class CargasController {
     });
     if (resultado.kind === 'left') throw toHttpException(resultado.error);
 
+    this.logger.log(
+      `Carga bloqueada: id=${cargaQuimicaId}, responsavel=${request.user.sub}`,
+    );
     return { mensagem: 'Carga bloqueada com sucesso.' };
   }
 
@@ -368,6 +384,9 @@ export class CargasController {
     });
     if (resultado.kind === 'left') throw toHttpException(resultado.error);
 
+    this.logger.log(
+      `Movimentação da carga iniciada: id=${cargaQuimicaId}, responsavel=${request.user.sub}`,
+    );
     return { mensagem: 'Movimentação iniciada com sucesso.' };
   }
 
@@ -400,6 +419,9 @@ export class CargasController {
     });
     if (resultado.kind === 'left') throw toHttpException(resultado.error);
 
+    this.logger.log(
+      `Movimentação da carga concluída: id=${cargaQuimicaId}, responsavel=${request.user.sub}`,
+    );
     return { mensagem: 'Movimentação concluída com sucesso.' };
   }
 
@@ -432,6 +454,9 @@ export class CargasController {
     });
     if (resultado.kind === 'left') throw toHttpException(resultado.error);
 
+    this.logger.log(
+      `Carga cancelada: id=${cargaQuimicaId}, responsavel=${request.user.sub}`,
+    );
     return { mensagem: 'Carga cancelada com sucesso.' };
   }
 }

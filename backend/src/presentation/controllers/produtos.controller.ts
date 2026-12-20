@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   HttpStatus,
+  Logger,
   Param,
   Patch,
   Post,
@@ -37,6 +38,8 @@ import { toHttpException } from '../errors/domain-error-http.mapper.js';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('produtos-quimicos')
 export class ProdutosController {
+  private readonly logger = new Logger(ProdutosController.name);
+
   constructor(
     private readonly cadastrarProdutoUseCase: CadastrarProdutoUseCase,
     private readonly listarProdutosUseCase: ListarProdutosUseCase,
@@ -67,7 +70,11 @@ export class ProdutosController {
     const resultado = await this.cadastrarProdutoUseCase.execute(body);
     if (resultado.kind === 'left') throw toHttpException(resultado.error);
 
-    return resultado.value;
+    const produto = resultado.value;
+    this.logger.log(
+      `Produto químico cadastrado: id=${produto.id}, nome=${produto.nome}, numeroONU=${produto.numeroONU}, classeRisco=${produto.classeRisco}`,
+    );
+    return produto;
   }
 
   @Get()
@@ -148,6 +155,7 @@ export class ProdutosController {
     const resultado = await this.atualizarProdutoUseCase.execute(id, body);
     if (resultado.kind === 'left') throw toHttpException(resultado.error);
 
+    this.logger.log(`Produto químico atualizado: id=${id}`);
     return resultado.value;
   }
 
@@ -172,6 +180,7 @@ export class ProdutosController {
     const resultado = await this.inativarProdutoUseCase.execute(id);
     if (resultado.kind === 'left') throw toHttpException(resultado.error);
 
+    this.logger.log(`Produto químico inativado: id=${id}`);
     return resultado.value;
   }
 }
