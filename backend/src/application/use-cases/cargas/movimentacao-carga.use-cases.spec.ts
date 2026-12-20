@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CargaQuimicaAggregate } from '../../../domain/aggregate/carga-quimica/carga-quimica.aggregate.js';
 import { StatusCarga, UnidadeMedida } from '../../../domain/enums.js';
-import { CargaNaoEncontradaError } from '../../../domain/errors/carga-quimica.errors.js';
+import {
+  CargaNaoEncontradaError,
+  StatusDefinidoPorEventoError,
+} from '../../../domain/errors/carga-quimica.errors.js';
 import { CodigoIdentificacao } from '../../../domain/value-objects/codigo-identificacao.vo.js';
 import { QuantidadeCarga } from '../../../domain/value-objects/quantidade-carga.vo.js';
 import { getOrThrow } from '../../../shared/either.js';
@@ -175,5 +178,42 @@ describe('casos de uso de movimentação da carga', () => {
     });
     expect(tentativaAnaliseManual.kind).toBe('left');
     expect(carga.status).toBe(StatusCarga.REGISTRADA);
+  });
+
+  it('explica que EM_ANALISE e EM_INSPECAO são aplicados automaticamente por eventos da carga', async () => {
+    const repository = new InMemoryCargaQuimicaRepository();
+    const carga = criarCarga();
+    await repository.salvar(carga);
+    const salvar = vi.spyOn(repository, 'salvar');
+    const atualizarStatus = new AtualizarStatusCargaUseCase(repository);
+
+    const analise = await atualizarStatus.execute({
+      cargaQuimicaId: carga.id,
+      status: StatusCarga.EM_ANALISE,
+      responsavelId: 'gestor-1',
+      motivo: 'Tentando forçar EM_ANALISE sem documento.',
+    });
+    const inspecao = await atualizarStatus.execute({
+      cargaQuimicaId: carga.id,
+      status: StatusCarga.EM_INSPECAO,
+      responsavelId: 'gestor-1',
+      motivo: 'Tentando forçar EM_INSPECAO sem inspeção.',
+    });
+
+    expect(analise.kind).toBe('left');
+    if (analise.kind === 'left') {
+      expect(analise.error).toBeInstanceOf(StatusDefinidoPorEventoError);
+      expect(analise.error.message).toBe(
+        'O status EM_ANALISE não pode ser definido manualmente: ele é aplicado automaticamente ao anexar um documento à carga.',
+      );
+    }
+    expect(inspecao.kind).toBe('left');
+    if (inspecao.kind === 'left') {
+      expect(inspecao.error.message).toBe(
+        'O status EM_INSPECAO não pode ser definido manualmente: ele é aplicado automaticamente ao registrar uma inspeção da carga.',
+      );
+    }
+    expect(carga.status).toBe(StatusCarga.REGISTRADA);
+    expect(salvar).not.toHaveBeenCalled();
   });
 });

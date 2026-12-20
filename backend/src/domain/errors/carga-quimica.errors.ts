@@ -63,6 +63,21 @@ export class DocumentoCargaInvalidoError extends DadosInvalidosError {}
 
 export class InspecaoInvalidaError extends DadosInvalidosError {}
 
+export class StatusDefinidoPorEventoError extends RegraNegocioError {
+  private static readonly eventoPorStatus: Partial<
+    Record<StatusCarga, string>
+  > = {
+    [StatusCarga.EM_ANALISE]: 'ao anexar um documento à carga',
+    [StatusCarga.EM_INSPECAO]: 'ao registrar uma inspeção da carga',
+  };
+
+  constructor(public readonly statusSolicitado: StatusCarga) {
+    super(
+      `O status ${statusSolicitado} não pode ser definido manualmente: ele é aplicado automaticamente ${StatusDefinidoPorEventoError.eventoPorStatus[statusSolicitado] ?? 'por um evento da carga'}.`,
+    );
+  }
+}
+
 export class TransicaoStatusInvalidaError extends RegraNegocioError {
   constructor(
     public readonly statusAtual: StatusCarga,
