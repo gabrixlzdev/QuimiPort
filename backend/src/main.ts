@@ -25,7 +25,10 @@ async function bootstrap() {
       'Responsáveis Técnicos',
       'Cadastro de responsáveis técnicos (CRQ/CREA)',
     )
-    .addTag('Administradores', 'Gerenciamento de administradores')
+    .addTag(
+      'Administradores',
+      'Gerenciamento e autenticação de administradores',
+    )
     .addTag('Operadores', 'Gerenciamento e autenticação de operadores')
     .addTag('Despachantes', 'Gerenciamento e autenticação de despachantes')
     .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' })
