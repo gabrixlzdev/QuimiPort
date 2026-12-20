@@ -43,8 +43,7 @@ export class HttpLoggingInterceptor implements NestInterceptor {
               ? erro.getStatus()
               : HttpStatus.INTERNAL_SERVER_ERROR;
 
-          const mensagem =
-            erro instanceof Error ? erro.message : 'Erro interno inesperado';
+          const mensagem = this.extrairMensagem(erro);
 
           if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
             this.logger.error(
@@ -58,5 +57,26 @@ export class HttpLoggingInterceptor implements NestInterceptor {
         },
       }),
     );
+  }
+
+  /**
+   * Usa a mensagem do corpo da resposta quando existir: o mapper de erros de domínio
+   * envia `{ erro, mensagem }` e o ValidationPipe envia `message` como lista.
+   */
+  private extrairMensagem(erro: unknown): string {
+    if (erro instanceof HttpException) {
+      const resposta = erro.getResponse();
+      if (typeof resposta === 'object' && resposta !== null) {
+        const { mensagem, message } = resposta as {
+          mensagem?: unknown;
+          message?: unknown;
+        };
+        if (typeof mensagem === 'string') return mensagem;
+        if (Array.isArray(message)) return message.join('; ');
+        if (typeof message === 'string') return message;
+      }
+    }
+
+    return erro instanceof Error ? erro.message : 'Erro interno inesperado';
   }
 }
